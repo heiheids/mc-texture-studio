@@ -1,0 +1,15 @@
+{
+  "_说明": "复制为 config.json 后按自己的 Minecraft 目录修改。minecraftRoot 留空则自动探测 %APPDATA%\\.minecraft。",
+  "classpathFile": "data/classpath.txt",
+  "defaultInstance": "",
+  "defaultLocale": "zh-CN",
+  "dumperJava": "",
+  "i18nDir": "locales",
+  "minecraftRoot": "",
+  "packName": "mob-textures",
+  "port": 4317,
+  "vanillaModels": "data/vanilla_models.json",
+  "zipFilters": [
+    "*.jar"
+  ]
+}

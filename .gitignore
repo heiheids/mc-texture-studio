@@ -1,0 +1,37 @@
+# ---- 构建产物 ----
+core/target/
+发布/
+备份/
+*.exe
+*.res
+
+# ---- 依赖 ----
+node_modules/
+
+# ---- 运行期数据（含本机路径与临时截图，不入库）----
+data/*
+!data/vanilla_models.json
+!data/classpath.txt
+logs/
+*.log
+*.pid
+
+# ---- 本机配置（含本机路径，不入库；模板见 config.example.json）----
+config.json
+
+# ---- 本地参考资料与私有记录（含本机路径，不入库）----
+research/
+调研报告.md
+工程备份.md
+
+# ---- 编辑器与系统 ----
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# ---- 临时 ----
+*.tmp
+# 开发期临时脚本（一次性补丁/探测），不入库
+tools/_dev/

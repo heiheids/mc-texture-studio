@@ -1,0 +1,9 @@
+[package]
+name = "mobtex"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "MC纹理绘制器 —— 不进游戏预览并重绘 Minecraft Java 生物/物品/方块纹理"
+repository = "https://github.com/heiheids/mc-texture-studio"
+
+[dependencies]

@@ -1,0 +1,114 @@
+{
+  "info": {
+    "author": "Author",
+    "packFormat": "Pack format",
+    "github": "GitHub",
+    "version": "Version",
+    "homepage": "Homepage"
+  },
+  "app": {
+    "title": "MC Texture Studio",
+    "subtitle": "Preview and repaint mob textures offline"
+  },
+  "status": {
+    "loadingTexture": "Loading texture…",
+    "saving": "Saving…",
+    "failed": "Failed",
+    "saved": "Saved",
+    "loaded": "Showing the original texture",
+    "loadingModel": "Loading model…",
+    "noTexture": "No texture found for this model",
+    "reverted": "Reverted to the original texture",
+    "edited": "Showing your edited version from the pack"
+  },
+  "ui": {
+    "zoomIn": "Zoom in",
+    "picker": "Colour picker",
+    "vanilla": "Vanilla mobs",
+    "search": "Search mobs…",
+    "uvOverlay": "UV regions",
+    "mods": "Mods",
+    "pencil": "Pencil",
+    "redo": "Redo",
+    "instance": "Output instance",
+    "noModel": "No model selected",
+    "save": "Save to resource pack",
+    "eraser": "Eraser",
+    "hint": "Drag to orbit · Wheel to zoom · Right-drag to pan · Click the model to locate the texture pixel",
+    "brushSize": "Brush size",
+    "undo": "Undo",
+    "model": "Model",
+    "zoomOut": "Zoom out",
+    "fill": "Fill",
+    "texture": "Texture",
+    "revert": "Revert this texture",
+    "open": "Open",
+    "close": "Close",
+    "source": "Source",
+    "writeback": "Write into jar",
+    "export": "Export model",
+    "fit": "Fit to window",
+    "writebackHint": "Only available after opening a jar as the data source (use Save to resource pack otherwise)",
+    "settings": "Paths",
+    "browserPick": "Choose file…",
+    "download": "Download jar",
+    "file": "File",
+    "fileHint": "Vanilla jar or a single mod jar",
+    "browse": "Browse…",
+    "hand": "Pan canvas",
+    "pickMark": "Pick marker"
+  },
+  "anim": {
+    "still": "Idle",
+    "walk": "Walk",
+    "run": "Run",
+    "look": "Look around",
+    "none": "This model has no animatable parts",
+    "arms": "Arms forward"
+  },
+  "status2": {
+    "opened": "Opened",
+    "exported": "Exporting…",
+    "wroteback": "Written, backup at",
+    "noActive": "Select a texture first",
+    "uploaded": "Loaded a copy"
+  },
+  "path": {
+    "gameDir": "Game folder",
+    "jar": "Mod / game jar",
+    "apply": "Apply",
+    "open": "Open",
+    "needDir": "Enter the game folder first",
+    "needJar": "Enter a jar path first",
+    "working": "Working…",
+    "applied": "Applied",
+    "instances": "instances",
+    "opened": "Opened",
+    "browse": "Browse…",
+    "picked": "Picked"
+  },
+  "settings": {
+    "title": "Paths",
+    "gameDir": "Game folder",
+    "gameJar": "Version jar",
+    "modJar": "Mod jar",
+    "pickFolder": "Choose folder…",
+    "pickFile": "Choose file…",
+    "applyDir": "Apply game folder",
+    "openGameJar": "Open version jar",
+    "openModJar": "Open mod jar",
+    "note": "All three can be typed directly, or picked with the buttons."
+  },
+  "source": {
+    "version": "Version",
+    "mod": "Mod file",
+    "open": "Open",
+    "current": "Current source"
+  },
+  "kind": {
+    "mob": "Mobs",
+    "item": "Items",
+    "block": "Blocks",
+    "noPreview": "No 3D preview for this type; edit the texture directly"
+  }
+}

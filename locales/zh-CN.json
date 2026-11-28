@@ -1,0 +1,114 @@
+{
+  "info": {
+    "author": "作者",
+    "packFormat": "资源包格式",
+    "github": "GitHub",
+    "version": "版本",
+    "homepage": "主页"
+  },
+  "app": {
+    "title": "MC纹理绘制器",
+    "subtitle": "离线预览并重绘生物纹理"
+  },
+  "status": {
+    "loadingTexture": "正在载入纹理…",
+    "saving": "保存中…",
+    "failed": "失败",
+    "saved": "已保存",
+    "loaded": "当前显示：原始纹理",
+    "loadingModel": "正在载入模型…",
+    "noTexture": "这个模型没有找到纹理",
+    "reverted": "已还原为原始纹理",
+    "edited": "当前显示：资源包内已改版本"
+  },
+  "ui": {
+    "zoomIn": "放大",
+    "picker": "取色",
+    "vanilla": "原版生物",
+    "search": "搜索生物…",
+    "uvOverlay": "UV 分区",
+    "mods": "模组",
+    "pencil": "铅笔",
+    "redo": "重做",
+    "instance": "输出实例",
+    "noModel": "未选择模型",
+    "save": "保存到资源包",
+    "eraser": "橡皮",
+    "hint": "左键拖动旋转 · 滚轮缩放 · 右键拖动平移 · 点击模型定位纹理像素",
+    "brushSize": "笔刷大小",
+    "undo": "撤销",
+    "model": "模型",
+    "zoomOut": "缩小",
+    "fill": "填充",
+    "texture": "纹理",
+    "revert": "还原此纹理",
+    "open": "打开",
+    "close": "关闭",
+    "source": "数据源",
+    "writeback": "写回 jar",
+    "export": "导出模型",
+    "fit": "适应窗口",
+    "writebackHint": "只有在左侧「数据源」里直接打开过 jar 时才能写回（实例模式请用「保存到资源包」）",
+    "settings": "路径设置",
+    "browserPick": "选择文件…",
+    "download": "下载改好的 jar",
+    "file": "文件",
+    "fileHint": "原版 jar 或某个模组 jar",
+    "browse": "浏览…",
+    "hand": "拖动画布",
+    "pickMark": "定位标记"
+  },
+  "anim": {
+    "still": "待机",
+    "walk": "走路",
+    "run": "奔跑",
+    "look": "转头",
+    "none": "该模型没有可动部件",
+    "arms": "手臂前伸"
+  },
+  "status2": {
+    "opened": "已打开",
+    "exported": "导出中…",
+    "wroteback": "已写回，备份在",
+    "noActive": "请先选中纹理",
+    "uploaded": "已载入副本"
+  },
+  "path": {
+    "gameDir": "游戏目录",
+    "jar": "模组/游戏文件",
+    "apply": "应用",
+    "open": "打开",
+    "needDir": "请先填写游戏目录",
+    "needJar": "请先填写 jar 文件路径",
+    "working": "处理中…",
+    "applied": "已应用",
+    "instances": "个实例",
+    "opened": "已打开",
+    "browse": "浏览…",
+    "picked": "已选择"
+  },
+  "settings": {
+    "title": "路径设置",
+    "gameDir": "游戏目录",
+    "gameJar": "游戏版本文件",
+    "modJar": "模组文件",
+    "pickFolder": "选择文件夹…",
+    "pickFile": "选择文件…",
+    "applyDir": "应用游戏目录",
+    "openGameJar": "打开游戏版本文件",
+    "openModJar": "打开模组文件",
+    "note": "提示：三项都可以直接手打路径；也可以用右边的按钮浏览选择。"
+  },
+  "source": {
+    "version": "游戏版本",
+    "mod": "模组文件",
+    "open": "打开",
+    "current": "当前数据源"
+  },
+  "kind": {
+    "mob": "生物",
+    "item": "物品",
+    "block": "方块",
+    "noPreview": "该类型暂无 3D 预览，可直接改贴图"
+  }
+}

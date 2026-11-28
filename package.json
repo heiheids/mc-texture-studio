@@ -1,0 +1,14 @@
+{
+  "dependencies": {
+    "puppeteer-core": "^25.19.0"
+  },
+  "name": "mc-texture-studio",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "description": "MC纹理绘制器 —— 预览并重绘 Minecraft Java 纹理（开发期自动化测试用）",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/heiheids/mc-texture-studio"
+  }
+}
