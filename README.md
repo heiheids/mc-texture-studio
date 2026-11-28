@@ -1,4 +1,5 @@
 # MC纹理绘制器
+<img width="1333" height="836" alt="2026-11-29_041900" src="https://github.com/user-attachments/assets/a6378eda-9802-4119-8ad1-a259ac6ed960" />
 
 不进游戏就能预览并重绘 **Minecraft Java 版**纹理的本地工具 —— 生物、物品、方块都支持。
 Rust 内核 + 本地 Web 界面，**零第三方 Rust 依赖**（zip / deflate / json / png / http 全部自实现）。
