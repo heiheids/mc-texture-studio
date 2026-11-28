@@ -28,6 +28,7 @@ pub static ASSETS: &[Asset] = &[
     asset!("web/js/main.js", "text/javascript; charset=utf-8"),
     asset!("web/js/viewer.js", "text/javascript; charset=utf-8"),
     asset!("web/js/editor.js", "text/javascript; charset=utf-8"),
+    asset!("web/js/browse.js", "text/javascript; charset=utf-8"),
     asset!("web/js/animation.js", "text/javascript; charset=utf-8"),
     asset!("web/js/palette.js", "text/javascript; charset=utf-8"),
     asset!("web/js/i18n.js", "text/javascript; charset=utf-8"),
@@ -77,6 +78,37 @@ mod tests {
     fn serves_locales() {
         let zh = lookup("/locales/zh-CN.json").expect("中文语言包应内嵌");
         assert!(std::str::from_utf8(zh.bytes).unwrap().contains("\"ui\""));
+    }
+
+    /// index.html 与所有内嵌模块的 import 链都必须闭合，否则线上会 404、界面半死。
+    /// （曾经漏掉 browse.js：浏览器里表现为列表空白、点「打开」没反应。）
+    #[test]
+    fn every_imported_module_is_embedded() {
+        let html = std::str::from_utf8(lookup("/").unwrap().bytes).unwrap();
+        let mut queue: Vec<String> = html
+            .split('"')
+            .filter(|s| s.starts_with("js/") && s.ends_with(".js"))
+            .map(|s| s.to_string())
+            .collect();
+
+        let mut seen: Vec<String> = Vec::new();
+        while let Some(rel) = queue.pop() {
+            if seen.contains(&rel) {
+                continue;
+            }
+            let a = lookup(&format!("/{rel}"))
+                .unwrap_or_else(|| panic!("{rel} 被引用但没有内嵌（线上会 404）"));
+            seen.push(rel);
+            let src = std::str::from_utf8(a.bytes).unwrap();
+            // 只跟踪同目录的 ./xxx.js 相对导入
+            for part in src.split("from './").skip(1) {
+                let name: String = part.chars().take_while(|c| *c != '\'').collect();
+                if name.ends_with(".js") {
+                    queue.push(format!("js/{name}"));
+                }
+            }
+        }
+        assert!(seen.len() >= 8, "模块数量异常：{seen:?}");
     }
 
     #[test]

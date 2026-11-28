@@ -12,7 +12,8 @@ if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $out, (Join-Path $out 'data') | Out-Null
 
 Copy-Item $src (Join-Path $out $exeName)
-Copy-Item (Join-Path $Root 'config.json') $out
+# 分发包用模板，绝不能带上本机的 minecraftRoot（含个人目录路径）
+Copy-Item (Join-Path $Root 'config.example.json') (Join-Path $out 'config.json')
 Copy-Item (Join-Path $Root '启动.bat') $out
 Copy-Item (Join-Path $Root 'README.md') $out
 Copy-Item (Join-Path $Root 'locales') $out -Recurse
