@@ -619,7 +619,7 @@ const source = createSourceController({
   state,
   onMobsReload: () => reloadMobs(),
   onError: (msg) => status('status.failed', 'err', { reason: msg }),
-  onStatus: (msg) => { const n = status; n.textContent = msg; n.className = ''; },
+  onStatus: (msg) => { const n = $('status'); n.textContent = msg; n.className = ''; },
 });
 
 async function boot() {

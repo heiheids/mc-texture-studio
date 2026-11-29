@@ -2,6 +2,7 @@
 // 从 main.js 拆出来，避免主装配文件继续变长。
 
 import { t } from './i18n.js';
+import { pickSaveTarget, writeBlobTo } from './savefile.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -89,15 +90,15 @@ export function createSourceController({ state, onMobsReload, onError, onStatus 
     onStatus(t('status2.exporting'));
     const name = modelKey.split('#')[0].split('.').pop().replace(/[^\w.-]/g, '_') || 'model';
 
+    // 先让用户选位置；取消就什么都不做
     let target;
     try {
-      const picked = await api('/api/picksave', { suggested: name + '.zip', kind: 'zip' });
-      target = picked.path;
+      target = await pickSaveTarget(name + '.zip', 'zip');
     } catch (e) {
       onError(e.message);
       return;
     }
-    if (!target) {
+    if (target.cancelled) {
       onStatus(t('status2.exportCancelled'));
       return;
     }
@@ -110,14 +111,10 @@ export function createSourceController({ state, onMobsReload, onError, onStatus 
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `${res.status}`);
     const blob = await res.blob();
 
-    const put = await fetch('/api/save-as?path=' + encodeURIComponent(target), {
-      method: 'POST',
-      headers: { 'content-type': 'application/octet-stream' },
-      body: blob,
-    });
-    const data = await put.json().catch(() => ({}));
-    if (!put.ok || data.error) throw new Error(data.error || String(put.status));
-    onStatus(`${t('status2.exported')} ${target}`);
+    const where = await writeBlobTo(target, blob);
+    onStatus(`${t('status2.exported')} ${where}`);
+    const bar = document.getElementById('lastResult');
+    if (bar) { bar.textContent = `${t('status2.exported')} ${where}`; bar.title = where; }
   }
 
   function bind() {

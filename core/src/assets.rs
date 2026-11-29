@@ -31,6 +31,7 @@ pub static ASSETS: &[Asset] = &[
     asset!("web/js/browse.js", "text/javascript; charset=utf-8"),
     asset!("web/js/drafts.js", "text/javascript; charset=utf-8"),
     asset!("web/js/batch.js", "text/javascript; charset=utf-8"),
+    asset!("web/js/savefile.js", "text/javascript; charset=utf-8"),
     asset!("web/js/animation.js", "text/javascript; charset=utf-8"),
     asset!("web/js/palette.js", "text/javascript; charset=utf-8"),
     asset!("web/js/i18n.js", "text/javascript; charset=utf-8"),

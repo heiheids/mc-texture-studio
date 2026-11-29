@@ -70,7 +70,7 @@
   },
   "status2": {
     "opened": "已打开",
-    "exported": "导出中…",
+    "exported": "已导出到",
     "wroteback": "已写回，备份在",
     "noActive": "请先选中纹理",
     "uploaded": "已载入副本",

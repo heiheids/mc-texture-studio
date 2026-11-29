@@ -70,7 +70,7 @@
   },
   "status2": {
     "opened": "Opened",
-    "exported": "Exporting…",
+    "exported": "Exported to",
     "wroteback": "Written, backup at",
     "noActive": "Select a texture first",
     "uploaded": "Loaded a copy",

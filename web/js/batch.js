@@ -9,6 +9,7 @@
 
 import { t } from './i18n.js';
 import { DraftStore } from './drafts.js';
+import { pickSaveTarget, writeBlobTo, dataUrlBytes } from './savefile.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -107,15 +108,6 @@ function buildZip(files) {
   for (const l of locals) { out.set(l, p); p += l.length; }
   for (const c of centrals) { out.set(c, p); p += c.length; }
   out.set(end, p);
-  return out;
-}
-
-/** dataURL -> Uint8Array */
-function dataUrlBytes(dataUrl) {
-  const b64 = String(dataUrl).split('base64,')[1] || '';
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
 
@@ -264,19 +256,16 @@ export function createBatchController({ drafts, state, onStatus, onError, onChan
   async function exportZip() {
     const items = drafts.list();
     if (!items.length) return;
-    // 先弹系统「另存为」；用户取消就什么都不做
+
+    // 先选位置；取消就什么都不做
     let target;
     try {
-      const picked = await api('/api/picksave', {
-        suggested: `mob-textures-${new Date().toISOString().slice(0, 10)}.zip`,
-        kind: 'zip',
-      });
-      target = picked.path;
+      target = await pickSaveTarget(`mob-textures-${new Date().toISOString().slice(0, 10)}.zip`, 'zip');
     } catch (e) {
       say(e.message, 'err');
       return;
     }
-    if (!target) {
+    if (target.cancelled) {
       say(t('batch.cancelled'));
       return;
     }
@@ -284,18 +273,12 @@ export function createBatchController({ drafts, state, onStatus, onError, onChan
     const files = items.map((i) => [i.path, dataUrlBytes(i.dataUrl)]);
     const zip = buildZip(files);
     try {
-      const res = await fetch(`/api/save-as?path=${encodeURIComponent(target)}`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/octet-stream' },
-        body: zip,
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.error) throw new Error(data.error || String(res.status));
+      const where = await writeBlobTo(target, new Blob([zip], { type: 'application/zip' }));
       drafts.markAllSaved();
       renderList();
       refreshBadge();
-      say(`${t('batch.doneZip')} ${target}`, 'ok');
-      onStatus?.(`${t('batch.doneZip')} ${target}`);
+      say(`${t('batch.doneZip')} ${where}`, 'ok');
+      onStatus?.(`${t('batch.doneZip')} ${where}`);
     } catch (e) {
       say(e.message, 'err');
       onError?.(e.message);
@@ -326,26 +309,22 @@ export function createBatchController({ drafts, state, onStatus, onError, onChan
     const editor = window.__mobtexEditor;
     if (!editor?.pixels) return;
     const suggested = `${String(state.texPath).split('/').pop() || 'texture'}`.replace(/\.png$/i, '') + '.png';
+
     let target;
     try {
-      const picked = await api('/api/picksave', { suggested, kind: 'png' });
-      target = picked.path;
+      target = await pickSaveTarget(suggested, 'png');
     } catch (e) {
       onError?.(e.message);
       return;
     }
-    if (!target) return;
+    if (target.cancelled) return;
+
     try {
-      const res = await fetch(`/api/save-as?path=${encodeURIComponent(target)}`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/octet-stream' },
-        body: dataUrlBytes(editor.toDataUrl()),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.error) throw new Error(data.error || String(res.status));
+      const blob = await (await fetch(editor.toDataUrl())).blob();
+      const where = await writeBlobTo(target, blob);
       drafts.markSaved(state.texSrc || 'vanilla', state.texPath);
       refreshBadge();
-      const msg = `${t('status2.exported')} ${target}`;
+      const msg = `${t('status2.exported')} ${where}`;
       onStatus?.(msg);
       const bar = $('lastResult');
       if (bar) { bar.textContent = msg; bar.title = msg; }
