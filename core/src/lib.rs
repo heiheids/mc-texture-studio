@@ -9,6 +9,7 @@
 pub mod assets;
 pub mod baker;
 pub mod config;
+pub mod export_batch;
 pub mod filedialog;
 pub mod history;
 pub mod http;

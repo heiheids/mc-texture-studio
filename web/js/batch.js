@@ -9,7 +9,7 @@
 
 import { t } from './i18n.js';
 import { DraftStore } from './drafts.js';
-import { pickSaveTarget, writeBlobTo, dataUrlBytes } from './savefile.js';
+import { pickSaveTarget, writeBlobTo } from './savefile.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -25,91 +25,6 @@ async function api(path, body) {
 }
 
 /** 简单 zip 打包（store 模式，不压缩；贴图本身已是 PNG）。 */
-function buildZip(files) {
-  const enc = new TextEncoder();
-  const locals = [];
-  const centrals = [];
-  let offset = 0;
-
-  const crcTable = (() => {
-    const table = new Int32Array(256);
-    for (let n = 0; n < 256; n++) {
-      let c = n;
-      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-      table[n] = c;
-    }
-    return table;
-  })();
-  const crc32 = (buf) => {
-    let c = -1;
-    for (let i = 0; i < buf.length; i++) c = crcTable[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
-    return (c ^ -1) >>> 0;
-  };
-
-  for (const [name, bytes] of files) {
-    const nameBuf = enc.encode(name);
-    const crc = crc32(bytes);
-    const size = bytes.length;
-
-    const local = new Uint8Array(30 + nameBuf.length + size);
-    const dv = new DataView(local.buffer);
-    dv.setUint32(0, 0x04034b50, true);
-    dv.setUint16(4, 20, true);       // version needed
-    dv.setUint16(6, 0x0800, true);   // UTF-8 文件名
-    dv.setUint16(8, 0, true);        // stored
-    dv.setUint16(10, 0, true);       // time
-    dv.setUint16(12, 0, true);       // date
-    dv.setUint32(14, crc, true);
-    dv.setUint32(18, size, true);
-    dv.setUint32(22, size, true);
-    dv.setUint16(26, nameBuf.length, true);
-    dv.setUint16(28, 0, true);
-    local.set(nameBuf, 30);
-    local.set(bytes, 30 + nameBuf.length);
-    locals.push(local);
-
-    const central = new Uint8Array(46 + nameBuf.length);
-    const cv = new DataView(central.buffer);
-    cv.setUint32(0, 0x02014b50, true);
-    cv.setUint16(4, 20, true);
-    cv.setUint16(6, 20, true);
-    cv.setUint16(8, 0x0800, true);
-    cv.setUint16(10, 0, true);
-    cv.setUint16(12, 0, true);
-    cv.setUint16(14, 0, true);
-    cv.setUint32(16, crc, true);
-    cv.setUint32(20, size, true);
-    cv.setUint32(24, size, true);
-    cv.setUint16(28, nameBuf.length, true);
-    cv.setUint16(30, 0, true);
-    cv.setUint16(32, 0, true);
-    cv.setUint16(34, 0, true);
-    cv.setUint16(36, 0, true);
-    cv.setUint32(38, 0, true);
-    cv.setUint32(42, offset, true);
-    central.set(nameBuf, 46);
-    centrals.push(central);
-
-    offset += local.length;
-  }
-
-  const centralSize = centrals.reduce((s, c) => s + c.length, 0);
-  const end = new Uint8Array(22);
-  const ev = new DataView(end.buffer);
-  ev.setUint32(0, 0x06054b50, true);
-  ev.setUint16(8, files.length, true);
-  ev.setUint16(10, files.length, true);
-  ev.setUint32(12, centralSize, true);
-  ev.setUint32(16, offset, true);
-
-  const total = offset + centralSize + 22;
-  const out = new Uint8Array(total);
-  let p = 0;
-  for (const l of locals) { out.set(l, p); p += l.length; }
-  for (const c of centrals) { out.set(c, p); p += c.length; }
-  out.set(end, p);
-  return out;
-}
 
 export function createBatchController({ drafts, state, onStatus, onError, onChanged }) {
   const modal = $('batchModal');
@@ -270,10 +185,19 @@ export function createBatchController({ drafts, state, onStatus, onError, onChan
       return;
     }
 
-    const files = items.map((i) => [i.path, dataUrlBytes(i.dataUrl)]);
-    const zip = buildZip(files);
+    // 由后端打包：它会为每张贴图找回对应的模型 JSON 与 parent 链，
+    // 目录沿用 jar 里的原始位置（assets/<ns>/textures、assets/<ns>/models）。
     try {
-      const where = await writeBlobTo(target, new Blob([zip], { type: 'application/zip' }));
+      const res = await fetch('/api/export-batch', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          items: items.map((i) => ({ path: i.path, src: i.src, dataUrl: i.dataUrl })),
+        }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || String(res.status));
+      const blob = await res.blob();
+      const where = await writeBlobTo(target, blob);
       drafts.markAllSaved();
       renderList();
       refreshBadge();

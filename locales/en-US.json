@@ -123,7 +123,7 @@
     "hintNone": "All changes have been written already.",
     "toPack": "Save all to resource pack",
     "toJar": "Write all back to jar",
-    "toZip": "Export as zip…",
+    "toZip": "Export as zip… (with model JSON)",
     "clear": "Discard changes",
     "drop": "Remove from list",
     "saved": "written",
@@ -137,6 +137,7 @@
     "cancelled": "Cancelled.",
     "cleared": "All changes discarded.",
     "beforeUnload": "Some textures have unsaved changes. Leave anyway?",
-    "restored": "Restored {n} unsaved change(s)"
+    "restored": "Restored {n} unsaved change(s)",
+    "zipNote": "The zip keeps the jar's original layout: assets/…/textures/… and assets/…/models/…, ready to drop into a resource pack or over the jar."
   }
 }

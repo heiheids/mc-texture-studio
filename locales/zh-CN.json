@@ -123,7 +123,7 @@
     "hintNone": "这些改动都已经写盘了。",
     "toPack": "全部保存到资源包",
     "toJar": "全部写回 jar",
-    "toZip": "导出为 zip…",
+    "toZip": "导出为 zip…（含模型 JSON）",
     "clear": "清空改动",
     "drop": "从列表移除",
     "saved": "已写盘",
@@ -137,6 +137,7 @@
     "cancelled": "已取消。",
     "cleared": "已清空全部改动。",
     "beforeUnload": "还有改过的贴图没有写盘，确定要离开吗？",
-    "restored": "已恢复 {n} 张未保存的改动"
+    "restored": "已恢复 {n} 张未保存的改动",
+    "zipNote": "zip 内按 jar 原始路径存放：assets/…/textures/… 与 assets/…/models/…，可直接覆盖回 jar 或放进资源包。"
   }
 }

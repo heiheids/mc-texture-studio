@@ -120,7 +120,8 @@ impl App {
         };
         let items = body.get("items").map(|v| v.as_array().to_vec()).unwrap_or_default();
         if items.is_empty() {
-        };
+            return Response::text(400, "missing items");
+        }
 
         let jar = {
             let guard = self.external.lock().unwrap();
@@ -172,7 +173,8 @@ impl App {
         };
         let items = body.get("items").map(|v| v.as_array().to_vec()).unwrap_or_default();
         if items.is_empty() {
-        };
+            return Response::text(400, "missing items");
+        }
 
         if let Err(e) = self.store(&inst.jar) {
             return Response::json(format!("{{\"error\":{}}}", json::quote(&e)));
@@ -210,8 +212,7 @@ impl App {
     }
 
     pub(crate) fn history_json(&self) -> Response {
-        let items: Vec<String> = crate::history::load(&self.config.root)
-            .iter()
+        let items: Vec<String> = crate::history::load(&self.config.root)            .iter()
             .map(|e| {
                 format!(
                     "{{\"path\":{},\"label\":{},\"kind\":{}}}",
@@ -265,6 +266,126 @@ impl App {
                 result.replaced.iter().map(|e| json::quote(e)).collect::<Vec<_>>().join(","),
                 result.added.iter().map(|e| json::quote(e)).collect::<Vec<_>>().join(",")
             )),
+            Err(e) => Response::json(format!("{{\"error\":{}}}", json::quote(&e))),
+        }
+    }
+
+    /// 批量导出：把每张改过的贴图连同它对应的模型 JSON 一起打包，
+    /// 目录结构沿用它们在 jar 里的原始位置（`assets/<ns>/textures/...`、
+    /// `assets/<ns>/models/...`），解开就能直接当资源包用或原样覆盖回 jar。
+    pub(crate) fn export_batch(&self, req: &Request) -> Response {
+        let Ok(body) = json::parse(&String::from_utf8_lossy(&req.body)) else {
+            return Response::text(400, "bad json");
+        };
+        let items = body.get("items").map(|v| v.as_array().to_vec()).unwrap_or_default();
+        if items.is_empty() {
+            return Response::text(400, "missing items");
+        }
+
+        // 贴图的实际内容由前端提供（画布里的像素），模型 JSON 从 jar 里取。
+        let mut by_jar: Vec<(std::path::PathBuf, Vec<String>)> = Vec::new();
+        let mut provided: Vec<(String, Vec<u8>)> = Vec::new();
+        for item in &items {
+            let (Some(path), Some(data_url)) = (
+                item.get("path").and_then(|v| v.as_str()),
+                item.get("dataUrl").and_then(|v| v.as_str()),
+            ) else {
+                continue;
+            };
+            let Some((_, b64)) = data_url.split_once("base64,") else {
+                continue;
+            };
+            let Some(bytes) = crate::routes::base64_decode(b64) else {
+                continue;
+            };
+            provided.push((path.to_string(), bytes));
+
+            let src = item.get("src").and_then(|v| v.as_str()).unwrap_or("");
+            let jar = if let Some(p) = src.strip_prefix("mod:") {
+                std::path::PathBuf::from(p)
+            } else {
+                match self.instance() {
+                    Some(i) => i.jar,
+                    None => continue,
+                }
+            };
+            match by_jar.iter_mut().find(|(j, _)| j == &jar) {
+                Some((_, list)) => list.push(path.to_string()),
+                None => by_jar.push((jar, vec![path.to_string()])),
+            }
+        }
+        if provided.is_empty() {
+            return Response::json(format!("{{\"error\":{}}}", json::quote("没有可导出的贴图")));
+        }
+
+        let mut files: Vec<(String, Vec<u8>)> = Vec::new();
+        let mut missing: Vec<String> = Vec::new();
+        let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+
+        for (jar, textures) in &by_jar {
+            let Ok(zip) = crate::zip::ZipArchive::open(jar) else { continue };
+            for tex in textures {
+                let index = index_for(jar, &zip);
+                let (models, found) = crate::export_batch::collect(&zip, tex, index.model_for(tex));
+                if !found {
+                    missing.push(tex.clone());
+                }
+                for (path, bytes) in models {
+                    if seen.insert(path.clone()) {
+                        files.push((path, bytes));
+                    }
+                }
+            }
+        }
+
+        // 贴图用前端传来的（含用户改动），覆盖同路径的原始内容
+        for (path, bytes) in provided {
+            if seen.insert(path.clone()) {
+                files.push((path, bytes));
+            } else if let Some(slot) = files.iter_mut().find(|(p, _)| p == &path) {
+                slot.1 = bytes;
+            }
+        }
+
+        let mut writer = crate::zipwrite::ZipWriter::new();
+        for (path, bytes) in &files {
+            let _ = writer.add_stored(path, bytes);
+        }
+
+        // 生物（entity/）没有 JSON 模型：几何在 Java 类里，这里给出说明而不是编造文件
+        let entity_notes: Vec<&String> = missing
+            .iter()
+            .filter(|p| p.contains("/textures/entity/"))
+            .collect();
+        let mut readme = format!(
+            "导出时间: {}\n贴图 {} 张，附带模型 JSON {} 个\n\n\
+             目录结构与原始 jar 一致：\n\
+             assets/<命名空间>/textures/...  贴图\n\
+             assets/<命名空间>/models/...    模型 JSON（含 parent 链）\n\n\
+             可直接放进资源包，或解包后原样覆盖回 jar。\n",
+            writeback::timestamp(),
+            items.len(),
+            files.len().saturating_sub(items.len())
+        );
+        if !entity_notes.is_empty() {
+            readme.push_str(
+                "\n以下贴图属于生物（entity），模型几何在 Java 类里、没有 JSON 文件，\n\
+                 因此只导出贴图本身（若需要几何请用「导出模型」单独导出）：\n",
+            );
+            for p in &entity_notes {
+                readme.push_str(&format!("  {p}\n"));
+            }
+        }
+        let _ = writer.add_stored("README.txt", readme.as_bytes());
+
+        match writer.finish() {
+            Ok(bytes) => {
+                let name = format!("mob-textures-{}.zip", writeback::timestamp());
+                Response::new(200, "application/zip", bytes).with_header(
+                    "content-disposition",
+                    &format!("attachment; filename=\"{name}\""),
+                )
+            }
             Err(e) => Response::json(format!("{{\"error\":{}}}", json::quote(&e))),
         }
     }
@@ -806,6 +927,10 @@ static TEXTURE_INDEX: std::sync::Mutex<Option<(std::path::PathBuf, std::sync::Ar
     std::sync::Mutex::new(None);
 
 /// 取当前 jar 的贴图索引（带缓存，jar 变了重建）。
+pub(crate) fn index_for(jar: &std::path::Path, zip: &crate::zip::ZipArchive) -> std::sync::Arc<TextureIndex> {
+    texture_index(jar, zip)
+}
+
 fn texture_index(jar: &std::path::Path, zip: &crate::zip::ZipArchive) -> std::sync::Arc<TextureIndex> {
     let mut guard = TEXTURE_INDEX.lock().unwrap();
     if let Some((cached, index)) = guard.as_ref() {

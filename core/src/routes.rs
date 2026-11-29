@@ -134,6 +134,7 @@ impl App {
             ("POST", "/api/writeback-batch") => self.writeback_batch(req),
             ("POST", "/api/save-batch") => self.save_batch(req),
             ("POST", "/api/export") => self.export(req),
+            ("POST", "/api/export-batch") => self.export_batch(req),
             ("GET", p) if p.starts_with("/locales/") => {
                 if !self.dev_mode {
                     if let Some(asset) = crate::assets::lookup(p) {
