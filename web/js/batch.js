@@ -192,7 +192,12 @@ export function createBatchController({ drafts, state, onStatus, onError, onChan
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          items: items.map((i) => ({ path: i.path, src: i.src, dataUrl: i.dataUrl })),
+          items: items.map((i) => ({
+            path: i.path,
+            src: i.src,
+            dataUrl: i.dataUrl,
+            modelKey: i.modelKey || null,
+          })),
         }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || String(res.status));

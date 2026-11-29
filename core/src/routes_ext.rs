@@ -347,6 +347,30 @@ impl App {
             }
         }
 
+        // 生物没有 JSON 模型文件（几何在 Java 类里）。这类条目把烘焙几何
+        // 一并导出成 models/entity/<名字>.json，至少让模型信息跟着贴图走。
+        let mut entity_models: Vec<(String, Vec<u8>)> = Vec::new();
+        for item in &items {
+            let (Some(path), Some(key)) = (
+                item.get("path").and_then(|v| v.as_str()),
+                item.get("modelKey").and_then(|v| v.as_str()),
+            ) else {
+                continue;
+            };
+            if key.is_empty() {
+                continue;
+            }
+            let Some(text) = self.model_json_text(key) else { continue };
+            let target = crate::export_batch::entity_model_path(path, key);
+            entity_models.push((target, crate::export_batch::wrap_entity_model(&text, key)));
+        }
+        let entity_count = entity_models.len();
+        for (path, bytes) in entity_models {
+            if seen.insert(path.clone()) {
+                files.push((path, bytes));
+            }
+        }
+
         let mut writer = crate::zipwrite::ZipWriter::new();
         for (path, bytes) in &files {
             let _ = writer.add_stored(path, bytes);
@@ -369,12 +393,16 @@ impl App {
         );
         if !entity_notes.is_empty() {
             readme.push_str(
-                "\n以下贴图属于生物（entity），模型几何在 Java 类里、没有 JSON 文件，\n\
-                 因此只导出贴图本身（若需要几何请用「导出模型」单独导出）：\n",
+                "\n以下贴图属于生物（entity），模型几何在 Java 类里、没有原生 JSON 文件。\n\
+                 已把烘焙几何写到 assets/<命名空间>/models/entity/<模型名>.json（游戏不读取，\n\
+                 仅供建模工具或二次加工使用）：\n",
             );
             for p in &entity_notes {
                 readme.push_str(&format!("  {p}\n"));
             }
+        }
+        if entity_count > 0 {
+            readme.push_str(&format!("\n附带生物几何 {entity_count} 个。\n"));
         }
         let _ = writer.add_stored("README.txt", readme.as_bytes());
 

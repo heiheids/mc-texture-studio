@@ -21,7 +21,7 @@ export class DraftStore {
   }
 
   /** 记录/更新一张改过的贴图。 */
-  put({ src, path, label, dataUrl, width, height }) {
+  put({ src, path, label, dataUrl, width, height, modelKey }) {
     const key = DraftStore.key(src, path);
     const prev = this.items.get(key);
     this.items.set(key, {
@@ -31,6 +31,9 @@ export class DraftStore {
       dataUrl,
       width,
       height,
+      // 生物没有 JSON 模型文件，几何在 Java 类里；记下烘焙用的 key，
+      // 导出时才能把几何一并写出来。
+      modelKey: modelKey ?? prev?.modelKey ?? null,
       saved: prev?.saved ?? false,
     });
     this._changed();

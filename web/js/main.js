@@ -151,6 +151,8 @@ function rememberDraft() {
     dataUrl: editor.toDataUrl(),
     width: editor.width,
     height: editor.height,
+    // 生物：记下烘焙几何的 key，导出时把几何一并写进 zip
+    modelKey: state.category === 'mob' ? state.mob?.mainLayer || null : null,
   });
 }
 

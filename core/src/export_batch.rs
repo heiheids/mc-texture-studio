@@ -132,6 +132,43 @@ pub fn model_note(jar_name: &str, model_key: &str) -> Vec<u8> {
     .into_bytes()
 }
 
+/// 生物几何的落盘位置：与贴图同命名空间，放在 `models/entity/<名字>.json`。
+///
+/// 游戏不认这个文件（原版本来就没有），它只是给建模工具/二次加工用的，
+/// 所以放在 models 下、名字取模型类名，一眼能看出是哪只生物。
+pub fn entity_model_path(texture: &str, model_key: &str) -> String {
+    let ns = texture
+        .strip_prefix("assets/")
+        .and_then(|r| r.split_once('/'))
+        .map(|(ns, _)| ns)
+        .unwrap_or("minecraft");
+    let simple = model_key
+        .split('#')
+        .next()
+        .unwrap_or(model_key)
+        .rsplit('.')
+        .next()
+        .unwrap_or("model")
+        .trim_end_matches("Model");
+    let safe: String = simple
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '_' || c == '-' { c } else { '_' })
+        .collect();
+    let name = if safe.is_empty() { "model".to_string() } else { safe };
+    format!("assets/{ns}/models/entity/{name}.json")
+}
+
+/// 给烘焙几何补一层说明：这是本工具导出的，不是游戏原生 JSON。
+pub fn wrap_entity_model(geometry: &str, model_key: &str) -> Vec<u8> {
+    format!(
+        "{{\n  \"_note\": \"由 MC纹理绘制器 从 Java 模型类烘焙导出；游戏本身不使用此文件，仅供建模/二次加工。\",\n  \
+         \"_modelKey\": \"{}\",\n  \"geometry\": {}\n}}\n",
+        model_key.replace('\n', " "),
+        geometry.trim()
+    )
+    .into_bytes()
+}
+
 /// 按 jar 原始路径打包：贴图写回它自己的 `assets/...` 位置。
 pub fn bundle(
     jars: &[(std::path::PathBuf, Vec<String>)],
@@ -202,5 +239,29 @@ mod tests {
         assert!(is_asset("assets/jiangshidao/models/block/x.json"));
         assert!(!is_asset("textures/block/stone.png"));
         assert!(!is_asset("stone.png"));
+    }
+
+    #[test]
+    fn entity_models_go_under_the_same_namespace() {
+        let p = entity_model_path(
+            "assets/jiangshidao/textures/entity/ghost_woman.png",
+            "com.heishan.jiangshidao.client.GhostWomanModel#createBodyLayer",
+        );
+        assert_eq!(p, "assets/jiangshidao/models/entity/GhostWoman.json");
+
+        let v = entity_model_path(
+            "assets/minecraft/textures/entity/zombie/zombie.png",
+            "net.minecraft.client.model.monster.zombie.ZombieModel#createBodyLayer",
+        );
+        assert_eq!(v, "assets/minecraft/models/entity/Zombie.json");
+    }
+
+    #[test]
+    fn wrapped_geometry_keeps_the_model_key() {
+        let out = wrap_entity_model("{\"tex\":[64,32]}", "a.B#createBodyLayer");
+        let text = String::from_utf8(out).unwrap();
+        assert!(text.contains("\"_modelKey\": \"a.B#createBodyLayer\""));
+        assert!(text.contains("\"geometry\": {"));
+        assert!(text.contains("\"tex\":[64,32]"));
     }
 }
