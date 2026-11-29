@@ -56,7 +56,9 @@
     "fileHint": "Vanilla jar or a single mod jar",
     "browse": "Browse…",
     "hand": "Pan canvas",
-    "pickMark": "Pick marker"
+    "pickMark": "Pick marker",
+    "batch": "Batch export changes",
+    "exportPng": "Export this texture as PNG (choose location)"
   },
   "anim": {
     "still": "Idle",
@@ -71,7 +73,9 @@
     "exported": "Exporting…",
     "wroteback": "Written, backup at",
     "noActive": "Select a texture first",
-    "uploaded": "Loaded a copy"
+    "uploaded": "Loaded a copy",
+    "exporting": "Exporting…",
+    "exportCancelled": "Export cancelled"
   },
   "path": {
     "gameDir": "Game folder",
@@ -110,5 +114,29 @@
     "item": "Items",
     "block": "Blocks",
     "noPreview": "No 3D preview for this type; edit the texture directly"
+  },
+  "batch": {
+    "title": "Batch export changed textures",
+    "tip": "{n} changes pending",
+    "empty": "Nothing changed yet. Draw something first.",
+    "hint": "{n} changed textures ready to export.",
+    "hintNone": "All changes have been written already.",
+    "toPack": "Save all to resource pack",
+    "toJar": "Write all back to jar",
+    "toZip": "Export as zip…",
+    "clear": "Discard changes",
+    "drop": "Remove from list",
+    "saved": "written",
+    "dirty": "pending",
+    "vanilla": "vanilla",
+    "needJar": "Open a jar in the top bar first.",
+    "writing": "Writing back…",
+    "donePack": "Saved to resource pack: ",
+    "doneJar": "Written back to jar: ",
+    "doneZip": "Exported to: ",
+    "cancelled": "Cancelled.",
+    "cleared": "All changes discarded.",
+    "beforeUnload": "Some textures have unsaved changes. Leave anyway?",
+    "restored": "Restored {n} unsaved change(s)"
   }
 }

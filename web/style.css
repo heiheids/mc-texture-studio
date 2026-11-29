@@ -480,3 +480,49 @@ body { grid-template-rows: auto 1fr; }
 .splitBar.dragging::before {
   background: #10131a;
 }
+
+/* ---------- 批量导出弹窗 ---------- */
+
+.modalBox h3 {
+  margin: 0;
+  padding: 12px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+}
+.modalBox > .modalHint { padding: 10px 14px 0; }
+.batchList {
+  max-height: 46vh;
+  overflow: auto;
+  padding: 8px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.batchList .row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+.batchList .row:hover { background: #ffffff08; }
+.batchList .row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.batchList .row .src { color: var(--dim); font-size: 11px; flex: none; max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.batchList .row .tagSaved { color: var(--accent); font-size: 11px; flex: none; }
+.batchList .row .tagDirty { color: #e0a33a; font-size: 11px; flex: none; }
+.batchList .row button { flex: none; padding: 1px 6px; font-size: 11px; }
+.modalActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--line);
+}
+.modalActions .spacer { flex: 1; }
+
+/* 有未保存改动时，批量按钮高亮 */
+#batchBtn:not(:disabled) { color: #e0a33a; border-color: #4a3a1e; }
+#batchBtn b { font-weight: 600; }

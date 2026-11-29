@@ -95,6 +95,108 @@ pub fn pick_file(_title: &str, _filter: &str) -> Option<std::path::PathBuf> {
     None
 }
 
+/// 保存文件对话框（GetSaveFileNameW）；返回用户选择的绝对路径。
+///
+/// `suggested` 作为默认文件名预填，`filter` 形如 `"PNG 图片\0*.png\0"`。
+/// 与打开对话框一样只用 comdlg32，不引入第三方 crate。
+#[cfg(windows)]
+pub fn save_file(title: &str, filter: &str, suggested: &str) -> Option<std::path::PathBuf> {
+    use std::os::windows::ffi::OsStrExt;
+
+    #[repr(C)]
+    struct OpenFileNameW {
+        l_struct_size: u32,
+        hwnd_owner: *mut core::ffi::c_void,
+        h_instance: *mut core::ffi::c_void,
+        lpstr_filter: *const u16,
+        lpstr_custom_filter: *const u16,
+        n_max_cust_filter: u32,
+        n_filter_index: u32,
+        lpstr_file: *mut u16,
+        n_max_file: u32,
+        lpstr_file_title: *const u16,
+        n_max_file_title: u32,
+        lpstr_initial_dir: *const u16,
+        lpstr_title: *const u16,
+        flags: u32,
+        n_file_offset: u16,
+        n_file_extension: u16,
+        lpstr_def_ext: *const u16,
+        lpfn_hook: *mut core::ffi::c_void,
+        lp_template_name: *const u16,
+        pv_reserved: *mut core::ffi::c_void,
+        dw_reserved: u32,
+        flags_ex: u32,
+    }
+
+    // comdlg32 里打开与保存是同一个结构体、两个入口
+    #[link(name = "comdlg32")]
+    unsafe extern "system" {
+        #[link_name = "GetSaveFileNameW"]
+        fn GetSaveFileNameW(params: *mut OpenFileNameW) -> i32;
+    }
+
+    fn wide(s: &str) -> Vec<u16> {
+        std::ffi::OsStr::new(s).encode_wide().chain(std::iter::once(0)).collect()
+    }
+
+    const OFN_OVERWRITEPROMPT: u32 = 0x0000_0002;
+    const OFN_PATHMUSTEXIST: u32 = 0x0000_0800;
+    const OFN_EXPLORER: u32 = 0x0008_0000;
+    const OFN_NOCHANGEDIR: u32 = 0x0000_0008;
+
+    let mut buffer = [0u16; 1024];
+    // 预填建议文件名
+    for (i, c) in suggested.encode_utf16().take(buffer.len() - 1).enumerate() {
+        buffer[i] = c;
+    }
+
+    let filter_w: Vec<u16> = filter.encode_utf16().chain(std::iter::once(0)).chain(std::iter::once(0)).collect();
+    let title_w = wide(title);
+
+    let mut ofn = OpenFileNameW {
+        l_struct_size: std::mem::size_of::<OpenFileNameW>() as u32,
+        hwnd_owner: std::ptr::null_mut(),
+        h_instance: std::ptr::null_mut(),
+        lpstr_filter: filter_w.as_ptr(),
+        lpstr_custom_filter: std::ptr::null(),
+        n_max_cust_filter: 0,
+        n_filter_index: 0,
+        lpstr_file: buffer.as_mut_ptr(),
+        n_max_file: buffer.len() as u32,
+        lpstr_file_title: std::ptr::null(),
+        n_max_file_title: 0,
+        lpstr_initial_dir: std::ptr::null(),
+        lpstr_title: title_w.as_ptr(),
+        flags: OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_EXPLORER | OFN_NOCHANGEDIR,
+        n_file_offset: 0,
+        n_file_extension: 0,
+        lpstr_def_ext: std::ptr::null(),
+        lpfn_hook: std::ptr::null_mut(),
+        lp_template_name: std::ptr::null(),
+        pv_reserved: std::ptr::null_mut(),
+        dw_reserved: 0,
+        flags_ex: 0,
+    };
+
+    let ok = unsafe { GetSaveFileNameW(&mut ofn) };
+    if ok == 0 {
+        return None;
+    }
+    let len = buffer.iter().position(|&c| c == 0).unwrap_or(0);
+    let text = String::from_utf16_lossy(&buffer[..len]);
+    if text.is_empty() {
+        None
+    } else {
+        Some(std::path::PathBuf::from(text))
+    }
+}
+
+#[cfg(not(windows))]
+pub fn save_file(_title: &str, _filter: &str, _suggested: &str) -> Option<std::path::PathBuf> {
+    None
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -104,6 +206,16 @@ mod tests {
         let encoded: Vec<u16> = filter.encode_utf16().chain(std::iter::once(0)).chain(std::iter::once(0)).collect();
         assert_eq!(encoded.last(), Some(&0));
         assert_eq!(encoded[encoded.len() - 2], 0);
+    }
+
+    #[test]
+    fn save_filter_is_well_formed() {
+        // 保存对话框同样要求双 NUL 结尾，否则 Windows 会读越界
+        let filter = "PNG 图片\0*.png\0";
+        let encoded: Vec<u16> = filter.encode_utf16().chain(std::iter::once(0)).chain(std::iter::once(0)).collect();
+        assert_eq!(encoded.last(), Some(&0));
+        assert_eq!(encoded[encoded.len() - 2], 0);
+        assert!(encoded.len() > 4);
     }
 }
 

@@ -81,8 +81,27 @@ export function createSourceController({ state, onMobsReload, onError, onStatus 
     return result;
   }
 
+  /**
+   * 导出模型：先弹系统「另存为」让用户选位置，再把 zip 写过去。
+   * 原来是浏览器直接下载（只能进「下载」目录），用户没法选地方。
+   */
   async function exportModel(modelKey, texturePath) {
-    onStatus(t('status2.exported'));
+    onStatus(t('status2.exporting'));
+    const name = modelKey.split('#')[0].split('.').pop().replace(/[^\w.-]/g, '_') || 'model';
+
+    let target;
+    try {
+      const picked = await api('/api/picksave', { suggested: name + '.zip', kind: 'zip' });
+      target = picked.path;
+    } catch (e) {
+      onError(e.message);
+      return;
+    }
+    if (!target) {
+      onStatus(t('status2.exportCancelled'));
+      return;
+    }
+
     const res = await fetch('/api/export', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -90,15 +109,15 @@ export function createSourceController({ state, onMobsReload, onError, onStatus 
     });
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `${res.status}`);
     const blob = await res.blob();
-    // 用模型名当文件名
-    const name = modelKey.split('#')[0].split('.').pop().replace(/[^\w.-]/g, '_') || 'model';
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${name}.zip`;
-    a.click();
-    URL.revokeObjectURL(url);
-    onStatus(t('status2.exported'));
+
+    const put = await fetch('/api/save-as?path=' + encodeURIComponent(target), {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: blob,
+    });
+    const data = await put.json().catch(() => ({}));
+    if (!put.ok || data.error) throw new Error(data.error || String(put.status));
+    onStatus(`${t('status2.exported')} ${target}`);
   }
 
   function bind() {

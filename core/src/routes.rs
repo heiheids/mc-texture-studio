@@ -83,7 +83,13 @@ impl App {
         Ok(z)
     }
 
-    fn store(&self, jar: &PathBuf) -> Result<(), String> {
+    /// 当前资源包格式元信息（routes_ext 里的批量保存也会用）。
+    pub(crate) fn pack_meta(&self) -> PackMeta {
+        self.state.lock().unwrap().meta.clone().unwrap_or_default()
+    }
+
+    /// 加载模型库与版本元信息（原版接口与批量接口都会用到）。
+    pub(crate) fn store(&self, jar: &PathBuf) -> Result<(), String> {
         let mut guard = self.state.lock().unwrap();
         if guard.store.is_some() {
             return Ok(());
@@ -111,6 +117,8 @@ impl App {
             ("GET", "/api/overrides") => self.overrides(),
             ("POST", "/api/instance") => self.switch_instance(req),
             ("POST", "/api/pick") => self.pick_file(),
+            ("POST", "/api/picksave") => self.pick_save_path(req),
+            ("POST", "/api/save-as") => self.save_as(req),
             ("POST", "/api/gamedir") => self.set_game_dir(req),
             ("POST", "/api/pickdir") => self.pick_dir(),
             ("GET", "/api/modlist") => self.mod_list(),
@@ -123,6 +131,8 @@ impl App {
             ("GET", "/api/history") => self.history_json(),
             ("POST", "/api/history/clear") => self.clear_history(),
             ("POST", "/api/writeback") => self.writeback(req),
+            ("POST", "/api/writeback-batch") => self.writeback_batch(req),
+            ("POST", "/api/save-batch") => self.save_batch(req),
             ("POST", "/api/export") => self.export(req),
             ("GET", p) if p.starts_with("/locales/") => {
                 if !self.dev_mode {

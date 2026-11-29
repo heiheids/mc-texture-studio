@@ -6,6 +6,8 @@ import { TextureEditor } from './editor.js';
 import { initI18n, setLocale, t, applyStatic, availableLocales } from './i18n.js';
 import { renderTextureList, loadJsonModel } from './browse.js';
 import { createSourceController, bindSingleFile } from './source.js';
+import { DraftStore } from './drafts.js';
+import { createBatchController } from './batch.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -22,6 +24,8 @@ const state = {
   category: 'mob',
 };
 
+const drafts = new DraftStore();
+
 const viewer = new Viewer($('viewer'));
 const editor = new TextureEditor({
   paintCanvas: $('paint'),
@@ -34,6 +38,7 @@ const editor = new TextureEditor({
     else viewer.setTexture(editor.paint);
     state.dirty = true;
     $('saveBtn').disabled = false;
+    rememberDraft();
     // 撤销/重做按钮的可用状态要跟着编辑缓冲变化
     $('undoBtn').disabled = editor.undoStack.length === 0;
     $('redoBtn').disabled = editor.redoStack.length === 0;
@@ -132,6 +137,32 @@ function bindSplitBar() {
     apply(460, true);
     window.__mobtexEditor?.relayout();
   });
+}
+
+// ---------------------------------------------------------------- 草稿缓冲
+
+/** 把当前画布内容记进草稿缓冲（自动临时保存由 DraftStore 自己负责）。 */
+function rememberDraft() {
+  if (!state.texPath || !editor.pixels) return;
+  drafts.put({
+    src: state.texSrc || 'vanilla',
+    path: state.texPath,
+    label: String(state.texPath).split('/').pop() || state.texPath,
+    dataUrl: editor.toDataUrl(),
+    width: editor.width,
+    height: editor.height,
+  });
+}
+
+/** 刷新「批量导出」徽标与按钮状态。 */
+function refreshDraftBadge() {
+  const n = drafts.size();
+  const cnt = document.getElementById('draftCount');
+  const btn = document.getElementById('batchBtn');
+  if (cnt) cnt.textContent = String(n);
+  if (btn) btn.disabled = n === 0;
+  const png = document.getElementById('exportPngBtn');
+  if (png) png.disabled = !state.texPath;
 }
 
 // ---------------------------------------------------------------- 小工具
@@ -345,6 +376,16 @@ async function loadTexture(path, src) {
   state.dirty = false;
 
   editor.loadBitmap(bitmap);
+  // 这张贴图本次会话里改过：直接把草稿像素放回画布，切回来不会丢
+  const draft = drafts.get(src, path);
+  if (draft && draft.width && draft.height) {
+    try {
+      const blob = await (await fetch(draft.dataUrl)).blob();
+      editor.loadBitmap(await createImageBitmap(blob));
+    } catch {
+      /* 草稿坏了就退回原图 */
+    }
+  }
   viewer.setTexture(editor.paint);
   document.getElementById('zoomLabel').textContent = '×' + editor.zoom;
   refreshActionButtons();
@@ -361,6 +402,9 @@ function refreshActionButtons() {
   document.getElementById('saveBtn').disabled = !hasMob;
   document.getElementById('revertBtn').disabled = !hasMob;
   document.getElementById('exportBtn').disabled = !hasMob;
+
+  const pngBtn = document.getElementById('exportPngBtn');
+  if (pngBtn) pngBtn.disabled = !hasMob;
 
   const wb = document.getElementById('writeBackBtn');
   const canWriteBack = hasMob && Boolean(state.externalPath);
@@ -568,6 +612,9 @@ function bindAnimation() {
 }
 
 
+/** 批量导出控制器（boot 里创建）。 */
+let batch = null;
+
 const source = createSourceController({
   state,
   onMobsReload: () => reloadMobs(),
@@ -592,6 +639,22 @@ async function boot() {
   await picker.refreshHistory();
   $('authorLink').href = t('info.homepageUrl');
   bindSplitBar();
+  batch = createBatchController({
+    drafts,
+    state,
+    onStatus: (msg) => { const n = $('status'); n.textContent = msg; n.className = ''; },
+    onError: (msg) => { const n = $('status'); n.textContent = msg; n.className = 'err'; },
+    onChanged: () => refreshDraftBadge(),
+  });
+  drafts.onChange = () => refreshDraftBadge();
+  // 刷新页面时把上次的草稿捡回来（关掉再开则会被清空）
+  const restored = batch.restoreDrafts();
+  if (restored > 0) {
+    const n = $('status');
+    n.textContent = t('batch.restored', { n: restored });
+    n.className = 'ok';
+  }
+  refreshDraftBadge();
   bindEvents();
   bindAnimation();
   bindKindTabs();

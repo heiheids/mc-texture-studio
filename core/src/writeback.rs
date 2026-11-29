@@ -47,20 +47,37 @@ fn civil_from_days(days: i64) -> (i64, u32, u32) {
 pub struct WriteBackResult {
     pub jar: PathBuf,
     pub backup: PathBuf,
+    /// 覆盖了已有条目
     pub replaced: Vec<String>,
+    /// 新增的条目（原 jar 里没有，例如模组生物用到的原版贴图）
+    pub added: Vec<String>,
+}
+
+/// 新增条目只允许贴图路径：避免往 jar 里塞任意文件。
+fn may_add(name: &str) -> bool {
+    name.starts_with("assets/") && name.to_ascii_lowercase().ends_with(".png")
 }
 
 /// 把若干条目的新内容写回 jar：先备份，再原子替换。
+///
+/// jar 里已有的条目会被覆盖；没有的条目只要看着像贴图就**新增**——
+/// 模组生物常引用原版贴图（如 `assets/minecraft/textures/entity/zombie/zombie.png`），
+/// 这类路径在模组 jar 里并不存在，早先直接拒绝，表现就是「写入模组失败」。
 pub fn write_into_jar(jar: &Path, entries: &[(String, Vec<u8>)]) -> Result<WriteBackResult, String> {
     if entries.is_empty() {
         return Err("没有要写回的条目".into());
     }
     let src = ZipArchive::open(jar)?;
 
-    // 只允许覆盖 jar 里已存在的条目，避免往客户端 jar 里塞奇怪的东西
+    let mut added = Vec::new();
+    let mut replaced = Vec::new();
     for (name, _) in entries {
-        if src.entry(name).is_none() {
-            return Err(format!("jar 里没有这个条目，拒绝新增: {name}"));
+        if src.entry(name).is_some() {
+            replaced.push(name.clone());
+        } else if may_add(name) {
+            added.push(name.clone());
+        } else {
+            return Err(format!("路径不像贴图，拒绝新增: {name}"));
         }
     }
 
@@ -74,24 +91,36 @@ pub fn write_into_jar(jar: &Path, entries: &[(String, Vec<u8>)]) -> Result<Write
     let tmp = jar.with_extension("tmp-rebuild");
     std::fs::write(&tmp, &rebuilt).map_err(|e| format!("写入临时文件失败: {e}"))?;
 
-    // 3) 自检：临时文件能被解析且条目数一致
+    // 3) 自检：临时文件能被解析且条目数 = 原条目数 + 新增条目数
+    let expect = src.names().count() + added.len();
     match ZipArchive::open(&tmp) {
-        Ok(check) if check.names().count() == src.names().count() => {}
+        Ok(check) if check.names().count() == expect => {}
         _ => {
             let _ = std::fs::remove_file(&tmp);
             return Err("重打包自检失败，已放弃写入（原文件未改动）".into());
         }
     }
 
-    std::fs::rename(&tmp, jar).map_err(|e| {
+    // 目标被别的程序占用时 rename 会失败（游戏开着最常见）；
+    // 退一步试「覆盖写」，仍然不行再给出人能看懂的提示。
+    if let Err(e) = std::fs::rename(&tmp, jar) {
+        let copied = std::fs::copy(&tmp, jar).is_ok();
         let _ = std::fs::remove_file(&tmp);
-        format!("替换原文件失败: {e}")
-    })?;
+        if !copied {
+            let hint = if e.raw_os_error() == Some(32) {
+                "（jar 正被其他程序占用，游戏可能正在运行，请先关闭游戏再试）"
+            } else {
+                ""
+            };
+            return Err(format!("替换原文件失败: {e}{hint}"));
+        }
+    }
 
     Ok(WriteBackResult {
         jar: jar.to_path_buf(),
         backup,
-        replaced: entries.iter().map(|(n, _)| n.clone()).collect(),
+        replaced,
+        added,
     })
 }
 
@@ -152,11 +181,50 @@ mod tests {
         w.add_stored("keep.txt", b"keep").unwrap();
         std::fs::write(&jar, w.finish().unwrap()).unwrap();
 
-        let err = write_into_jar(&jar, &[("evil.png".to_string(), b"x".to_vec())]);
+        // 非贴图路径仍拒绝新增
+        let err = write_into_jar(&jar, &[("evil.exe".to_string(), b"x".to_vec())]);
         assert!(err.is_err());
         // 原文件不应被改动
         let after = ZipArchive::open(&jar).unwrap();
         assert_eq!(after.read("keep.txt").unwrap(), b"keep");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 模组生物会用原版贴图（如僵尸），这些路径在模组 jar 里并不存在。
+    /// 早先一律拒绝，表现就是用户说的「写入模组失败」。
+    #[test]
+    fn adds_missing_texture_entries() {
+        let dir = tmp_dir("add");
+        let jar = dir.join("mod.jar");
+        let mut w = crate::zipwrite::ZipWriter::new();
+        w.add_stored("assets/mod/a.png", b"old").unwrap();
+        std::fs::write(&jar, w.finish().unwrap()).unwrap();
+
+        let vanilla = "assets/minecraft/textures/entity/zombie/zombie.png";
+        let res = write_into_jar(
+            &jar,
+            &[
+                ("assets/mod/a.png".to_string(), b"new".to_vec()),
+                (vanilla.to_string(), b"png".to_vec()),
+            ],
+        )
+        .unwrap();
+
+        assert_eq!(res.replaced, vec!["assets/mod/a.png"]);
+        assert_eq!(res.added, vec![vanilla]);
+
+        let after = ZipArchive::open(&jar).unwrap();
+        assert_eq!(after.read("assets/mod/a.png").unwrap(), b"new");
+        assert_eq!(after.read(vanilla).unwrap(), b"png", "缺失的原版贴图应被新增");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn may_add_only_textures() {
+        assert!(may_add("assets/minecraft/textures/entity/zombie/zombie.png"));
+        assert!(may_add("assets/foo/bar.PNG"));
+        assert!(!may_add("assets/foo/config.json"));
+        assert!(!may_add("META-INF/MANIFEST.MF"));
+        assert!(!may_add("evil.png"));
     }
 }

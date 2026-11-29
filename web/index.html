@@ -78,6 +78,7 @@
         <label class="toggle"><input type="checkbox" id="uvToggle" checked /> <span data-i18n="ui.uvOverlay">UV 分区</span></label>
         <label class="toggle"><input type="checkbox" id="pickToggle" checked /> <span data-i18n="ui.pickMark">定位标记</span></label>
         <span class="spacer"></span>
+        <button id="batchBtn" class="ghost" data-i18n-title="ui.batch" title="批量导出改动过的贴图" disabled>批量导出 <b id="draftCount">0</b></button>
         <span id="pickInfo" class="pickInfo"></span>
       </div>
 
@@ -99,6 +100,8 @@
         <span id="zoomLabel" class="mini">×8</span>
         <button id="zoomIn" class="ghost" data-i18n-title="ui.zoomIn" title="放大">+</button>
         <button id="fitBtn" class="ghost" data-i18n-title="ui.fit" title="适应窗口">⤢</button>
+        <span class="sep"></span>
+        <button id="exportPngBtn" class="ghost" data-i18n-title="ui.exportPng" title="导出这张贴图为 PNG（可选位置）" disabled>导出 PNG</button>
       </div>
 
       <div id="canvasScroll" class="canvasScroll">
@@ -111,6 +114,23 @@
       <div id="legend" class="legend"></div>
     </section>
   </main>
+
+  <!-- 批量导出：把本次会话改过的所有贴图一次性交出去 -->
+  <div id="batchModal" class="modal hidden">
+    <div class="modalBox">
+      <h3 data-i18n="batch.title">批量导出改动过的贴图</h3>
+      <p id="batchHint" class="modalHint"></p>
+      <div id="batchList" class="batchList"></div>
+      <div class="modalActions">
+        <button id="batchSavePack" data-i18n="batch.toPack">全部保存到资源包</button>
+        <button id="batchWriteBack" data-i18n="batch.toJar">全部写回 jar</button>
+        <button id="batchExportZip" class="ghost" data-i18n="batch.toZip">导出为 zip…</button>
+        <button id="batchClear" class="ghost" data-i18n="batch.clear">清空改动</button>
+        <span class="spacer"></span>
+        <button id="batchClose" class="ghost" data-i18n="ui.close">关闭</button>
+      </div>
+    </div>
+  </div>
 
   <script type="importmap">
     { "imports": { "three": "./vendor/three.module.js" } }

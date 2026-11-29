@@ -23,6 +23,61 @@ impl App {
         }
     }
 
+    /// 弹出系统「另存为」对话框，返回用户选择的路径（取消时 path 为 null）。
+    ///
+    /// 浏览器自带的下载只能进「下载」目录，用户没法选位置；
+    /// 这里让用户自己决定存到哪，再配合 /api/save-as 写盘。
+    pub(crate) fn pick_save_path(&self, req: &Request) -> Response {
+        let Ok(text) = String::from_utf8(req.body.clone()) else {
+            return Response::text(400, "bad utf8");
+        };
+        let body = json::parse(&text).ok();
+        let suggested = body.as_ref().and_then(|b| b.get("suggested")).and_then(|v| v.as_str()).unwrap_or("export.png");
+        let kind = body.as_ref().and_then(|b| b.get("kind")).and_then(|v| v.as_str()).unwrap_or("png");
+        let (title, filter) = if kind == "zip" {
+            ("保存为 zip", "Zip 压缩包 (*.zip)\0*.zip\0所有文件 (*.*)\0*.*\0")
+        } else {
+            ("保存为 PNG 图片", "PNG 图片 (*.png)\0*.png\0所有文件 (*.*)\0*.*\0")
+        };
+        let chosen = crate::filedialog::save_file(title, filter, suggested);
+        match chosen {
+            Some(path) => Response::json(format!("{{\"path\":{}}}", json::quote(&path.to_string_lossy()))),
+            None => Response::json("{\"path\":null}".into()),
+        }
+    }
+
+    /// 把请求体里的字节写到指定路径（配合「另存为」对话框）。
+    pub(crate) fn save_as(&self, req: &Request) -> Response {
+        let Some(path) = req.param("path") else {
+            return Response::text(400, "missing path");
+        };
+        if req.body.is_empty() {
+            return Response::text(400, "empty body");
+        }
+        let target = PathBuf::from(&path);
+        if let Some(parent) = target.parent() {
+            if !parent.as_os_str().is_empty() {
+                if let Err(e) = std::fs::create_dir_all(parent) {
+                    return Response::json(format!("{{\"error\":{}}}", json::quote(&format!("创建目录失败: {e}"))));
+                }
+            }
+        }
+        // 先写临时文件再改名，避免半截文件
+        let tmp = target.with_extension("tmp-save");
+        if let Err(e) = std::fs::write(&tmp, &req.body) {
+            return Response::json(format!("{{\"error\":{}}}", json::quote(&format!("写入失败: {e}"))));
+        }
+        if std::fs::rename(&tmp, &target).is_err() {
+            let _ = std::fs::copy(&tmp, &target);
+            let _ = std::fs::remove_file(&tmp);
+        }
+        Response::json(format!(
+            "{{\"ok\":true,\"path\":{},\"bytes\":{}}}",
+            json::quote(&target.to_string_lossy()),
+            req.body.len()
+        ))
+    }
+
     /// 打开一个外部 jar 作为数据源，并记入历史。
     pub(crate) fn open_jar(&self, req: &Request) -> Response {
         let Ok(body) = json::parse(&String::from_utf8_lossy(&req.body)) else {
@@ -53,6 +108,105 @@ impl App {
     pub(crate) fn close_external(&self) -> Response {
         *self.external.lock().unwrap() = None;
         Response::json("{\"ok\":true}".into())
+    }
+
+    /// 批量写回 jar：一次请求带上多张改过的贴图。
+    ///
+    /// 前端可以在一个 jar 里改很多张图，逐张发请求会重复备份与重打包；
+    /// 这里一次性写，只备份一次、只重打包一次。
+    pub(crate) fn writeback_batch(&self, req: &Request) -> Response {
+        let Ok(body) = json::parse(&String::from_utf8_lossy(&req.body)) else {
+            return Response::text(400, "bad json");
+        };
+        let items = body.get("items").map(|v| v.as_array().to_vec()).unwrap_or_default();
+        if items.is_empty() {
+        };
+
+        let jar = {
+            let guard = self.external.lock().unwrap();
+            guard.as_ref().map(|e| e.jar.clone())
+        };
+        let Some(jar) = jar else {
+            return Response::json(format!("{{\"error\":{}}}", json::quote("当前没有打开外部 jar")));
+        };
+
+        let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
+        for item in &items {
+            let (Some(path), Some(data_url)) = (
+                item.get("path").and_then(|v| v.as_str()),
+                item.get("dataUrl").and_then(|v| v.as_str()),
+            ) else {
+                continue;
+            };
+            let Some((_, b64)) = data_url.split_once("base64,") else {
+                continue;
+            };
+            if let Some(bytes) = crate::routes::base64_decode(b64) {
+                entries.push((path.to_string(), bytes));
+            }
+        }
+        if entries.is_empty() {
+            return Response::json(format!("{{\"error\":{}}}", json::quote("没有可写回的贴图")));
+        }
+
+        match writeback::write_into_jar(&jar, &entries) {
+            Ok(result) => Response::json(format!(
+                "{{\"ok\":true,\"jar\":{},\"backup\":{},\"count\":{},\"entries\":[{}],\"added\":[{}]}}",
+                json::quote(&result.jar.to_string_lossy()),
+                json::quote(&result.backup.to_string_lossy()),
+                result.replaced.len() + result.added.len(),
+                result.replaced.iter().map(|e| json::quote(e)).collect::<Vec<_>>().join(","),
+                result.added.iter().map(|e| json::quote(e)).collect::<Vec<_>>().join(",")
+            )),
+            Err(e) => Response::json(format!("{{\"error\":{}}}", json::quote(&e))),
+        }
+    }
+
+    /// 批量保存到资源包：一次请求带多张改过的贴图。
+    pub(crate) fn save_batch(&self, req: &Request) -> Response {
+        let Some(inst) = self.instance() else {
+            return Response::text(400, "no instance");
+        };
+        let Ok(body) = json::parse(&String::from_utf8_lossy(&req.body)) else {
+            return Response::text(400, "bad json");
+        };
+        let items = body.get("items").map(|v| v.as_array().to_vec()).unwrap_or_default();
+        if items.is_empty() {
+        };
+
+        if let Err(e) = self.store(&inst.jar) {
+            return Response::json(format!("{{\"error\":{}}}", json::quote(&e)));
+        }
+        let meta = self.pack_meta();
+
+        let mut files: Vec<String> = Vec::new();
+        let mut errors: Vec<String> = Vec::new();
+        for item in &items {
+            let (Some(path), Some(data_url)) = (
+                item.get("path").and_then(|v| v.as_str()),
+                item.get("dataUrl").and_then(|v| v.as_str()),
+            ) else {
+                continue;
+            };
+            let Some((_, b64)) = data_url.split_once("base64,") else {
+                continue;
+            };
+            let Some(bytes) = crate::routes::base64_decode(b64) else {
+                continue;
+            };
+            match crate::pack::write_texture(&inst.pack_dir, path, &bytes, &meta) {
+                Ok(file) => files.push(json::quote(&file.to_string_lossy())),
+                Err(e) => errors.push(json::quote(&format!("{path}: {e}"))),
+            }
+        }
+
+        Response::json(format!(
+            "{{\"ok\":{},\"count\":{},\"files\":[{}],\"errors\":[{}]}}",
+            if errors.is_empty() { "true" } else { "false" },
+            files.len(),
+            files.join(","),
+            errors.join(",")
+        ))
     }
 
     pub(crate) fn history_json(&self) -> Response {
@@ -105,10 +259,11 @@ impl App {
 
         match writeback::write_into_jar(&jar, &[(path.to_string(), bytes)]) {
             Ok(result) => Response::json(format!(
-                "{{\"ok\":true,\"jar\":{},\"backup\":{},\"entries\":[{}]}}",
+                "{{\"ok\":true,\"jar\":{},\"backup\":{},\"entries\":[{}],\"added\":[{}]}}",
                 json::quote(&result.jar.to_string_lossy()),
                 json::quote(&result.backup.to_string_lossy()),
-                result.replaced.iter().map(|e| json::quote(e)).collect::<Vec<_>>().join(",")
+                result.replaced.iter().map(|e| json::quote(e)).collect::<Vec<_>>().join(","),
+                result.added.iter().map(|e| json::quote(e)).collect::<Vec<_>>().join(",")
             )),
             Err(e) => Response::json(format!("{{\"error\":{}}}", json::quote(&e))),
         }

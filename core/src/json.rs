@@ -45,6 +45,14 @@ impl Value {
         }
     }
 
+    /// 取数组元素（非数组返回空切片）。
+    pub fn as_array(&self) -> &[Value] {
+        match self {
+            Value::Array(a) => a,
+            _ => &[],
+        }
+    }
+
     /// 按 a.b.c 取嵌套值。
     pub fn path(&self, path: &str) -> Option<&Value> {
         path.split('.').try_fold(self, |acc, k| acc.get(k))

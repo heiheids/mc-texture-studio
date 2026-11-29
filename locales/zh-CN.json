@@ -56,7 +56,9 @@
     "fileHint": "原版 jar 或某个模组 jar",
     "browse": "浏览…",
     "hand": "拖动画布",
-    "pickMark": "定位标记"
+    "pickMark": "定位标记",
+    "batch": "批量导出改动过的贴图",
+    "exportPng": "导出这张贴图为 PNG（可选位置）"
   },
   "anim": {
     "still": "待机",
@@ -71,7 +73,9 @@
     "exported": "导出中…",
     "wroteback": "已写回，备份在",
     "noActive": "请先选中纹理",
-    "uploaded": "已载入副本"
+    "uploaded": "已载入副本",
+    "exporting": "导出中…",
+    "exportCancelled": "已取消导出"
   },
   "path": {
     "gameDir": "游戏目录",
@@ -110,5 +114,29 @@
     "item": "物品",
     "block": "方块",
     "noPreview": "该类型暂无 3D 预览，可直接改贴图"
+  },
+  "batch": {
+    "title": "批量导出改动过的贴图",
+    "tip": "有 {n} 张改动待导出",
+    "empty": "还没有改动过任何贴图。画几笔再回来。",
+    "hint": "共 {n} 张改动可以一次性导出。",
+    "hintNone": "这些改动都已经写盘了。",
+    "toPack": "全部保存到资源包",
+    "toJar": "全部写回 jar",
+    "toZip": "导出为 zip…",
+    "clear": "清空改动",
+    "drop": "从列表移除",
+    "saved": "已写盘",
+    "dirty": "待写盘",
+    "vanilla": "原版",
+    "needJar": "要先在顶部「文件」里打开一个 jar，才能写回。",
+    "writing": "写回中…",
+    "donePack": "已保存到资源包：",
+    "doneJar": "已写回 jar：",
+    "doneZip": "已导出到：",
+    "cancelled": "已取消。",
+    "cleared": "已清空全部改动。",
+    "beforeUnload": "还有改过的贴图没有写盘，确定要离开吗？",
+    "restored": "已恢复 {n} 张未保存的改动"
   }
 }
